@@ -40,6 +40,22 @@
       {
         "name": "reservas-be",
         "description": "Rol para backend de M9: Reservas de Viajes"
+      },
+      {
+        "name": "CLIENTE",
+        "description": "Cliente de la plataforma (rol de usuario, RF-1.3)"
+      },
+      {
+        "name": "CONDUCTOR",
+        "description": "Conductor habilitado (rol de usuario, RF-1.3)"
+      },
+      {
+        "name": "OPERADOR",
+        "description": "Operador o administrador (rol de usuario, RF-1.3)"
+      },
+      {
+        "name": "SERVICIO",
+        "description": "Cuenta tecnica de un modulo (comunicacion entre modulos, RF-1.4)"
       }
     ]
   },
@@ -329,7 +345,23 @@
     "defaultClientScopes": ["conductores:read", "conductores:write"],
     "attributes": {
       "post.logout.redirect.uris": "*"
-    }
+    },
+    "protocolMappers":     [
+      {
+        "name": "rol de servicio para M8 (RF-6.4)",
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-hardcoded-claim-mapper",
+        "consentRequired": false,
+        "config": {
+          "claim.name": "role",
+          "claim.value": "SERVICIO",
+          "jsonType.label": "String",
+          "access.token.claim": "true",
+          "id.token.claim": "false",
+          "userinfo.token.claim": "false"
+        }
+      }
+    ]
   },
   {
     "clientId": "grupo-13",
@@ -390,6 +422,32 @@
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
+  },
+  {
+    "clientId": "m6-desarrollo",
+    "name": "M6 desarrollo: tokens de usuario (usuario y contrasena)",
+    "enabled": true,
+    "publicClient": true,
+    "directAccessGrantsEnabled": true,
+    "standardFlowEnabled": false,
+    "implicitFlowEnabled": false,
+    "serviceAccountsEnabled": false,
+    "protocol": "openid-connect",
+    "redirectUris": [
+      "*"
+    ],
+    "webOrigins": [
+      "*"
+    ],
+    "defaultClientScopes": [
+      "clientes:read",
+      "clientes:write",
+      "conductores:read",
+      "conductores:write"
+    ],
+    "attributes": {
+      "post.logout.redirect.uris": "*"
+    }
   }
   ],
   "users": [
@@ -398,7 +456,7 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-01",
       "realmRoles": [
-        "clientes-be"
+        "clientes-be", "SERVICIO"
       ]
     },
     {
@@ -422,7 +480,7 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-04",
       "realmRoles": [
-        "solicitud-be"
+        "solicitud-be", "SERVICIO"
       ]
     },
     {
@@ -430,7 +488,7 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-05",
       "realmRoles": [
-        "viajes-be"
+        "viajes-be", "SERVICIO"
       ]
     },
     {
@@ -486,7 +544,7 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-12",
       "realmRoles": [
-        "viajes-be"
+        "viajes-be", "SERVICIO"
       ]
     },
     {
@@ -494,7 +552,7 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-13",
       "realmRoles": [
-        "solicitud-be"
+        "solicitud-be", "SERVICIO"
       ]
     },
     {
@@ -518,7 +576,7 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-17",
       "realmRoles": [
-        "clientes-be"
+        "clientes-be", "SERVICIO"
       ]
     },
     {
@@ -545,6 +603,87 @@
       "requiredActions": [],
       "realmRoles": [
         "default-roles-ds-2026-realm"
+      ],
+      "notBefore": 0,
+      "groups": []
+    },
+    {
+      "id": "c1e00000-0000-4000-8000-000000000001",
+      "createdTimestamp": 1795637991708,
+      "username": "cliente1",
+      "enabled": true,
+      "totp": false,
+      "emailVerified": true,
+      "firstName": "Cliente",
+      "lastName": "Uno",
+      "email": "cliente1@ejemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "Contrasena de desarrollo",
+          "createdDate": 1795637991717,
+          "secretData": "{\"value\":\"fFIeQIvBBcOmkcpxhYDJRuS8JK5BIoqeRaRiBO5Z93M=\",\"salt\":\"0yjQvSkRl0LDVKJi/3lzxA==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+        }
+      ],
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "CLIENTE"
+      ],
+      "notBefore": 0,
+      "groups": []
+    },
+    {
+      "id": "c0d00000-0000-4000-8000-000000000001",
+      "createdTimestamp": 1795637991717,
+      "username": "conductor1",
+      "enabled": true,
+      "totp": false,
+      "emailVerified": true,
+      "firstName": "Conductor",
+      "lastName": "Uno",
+      "email": "conductor1@ejemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "Contrasena de desarrollo",
+          "createdDate": 1795637991725,
+          "secretData": "{\"value\":\"76zz29J+vTjNekFT039wMkToudwR0//UnaxfIao4JBw=\",\"salt\":\"c5MFCT+sD+f9Yolmn3swQg==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+        }
+      ],
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "CONDUCTOR"
+      ],
+      "notBefore": 0,
+      "groups": []
+    },
+    {
+      "id": "0be00000-0000-4000-8000-000000000001",
+      "createdTimestamp": 1795637991725,
+      "username": "operador1",
+      "enabled": true,
+      "totp": false,
+      "emailVerified": true,
+      "firstName": "Operador",
+      "lastName": "Uno",
+      "email": "operador1@ejemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "Contrasena de desarrollo",
+          "createdDate": 1795637991733,
+          "secretData": "{\"value\":\"3AnpxHPl+kChfRqi1myaYrZHTMHO3Hqt87PvAmLohxI=\",\"salt\":\"ni2E1IsTsQuy8xLA9UEpFA==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+        }
+      ],
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "OPERADOR"
       ],
       "notBefore": 0,
       "groups": []
