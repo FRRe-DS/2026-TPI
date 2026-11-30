@@ -43,19 +43,19 @@
       },
       {
         "name": "CLIENTE",
-        "description": "Cliente de la plataforma (rol de usuario, RF-1.3)"
-      },
-      {
-        "name": "CONDUCTOR",
-        "description": "Conductor habilitado (rol de usuario, RF-1.3)"
+        "description": "M2: persona que usa la plataforma como pasajero"
       },
       {
         "name": "OPERADOR",
-        "description": "Operador o administrador (rol de usuario, RF-1.3)"
+        "description": "M2: persona de la operación, que gestiona bloqueos"
       },
       {
         "name": "SERVICIO",
-        "description": "Cuenta tecnica de un modulo (comunicacion entre modulos, RF-1.4)"
+        "description": "M2: otro módulo que consulta a M2 con su cuenta de servicio"
+      },
+      {
+        "name": "CONDUCTOR",
+        "description": "M2: persona que conduce"
       }
     ]
   },
@@ -159,6 +159,73 @@
           }
         }
       ]
+    },
+    {
+      "name": "m2-token",
+      "description": "M2 (spec 080): audiencia m2-clientes, solo en el token de acceso, y roles de realm en el campo roles",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audiencia m2-clientes",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "m2-clientes",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "roles de realm m2-token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "clientes.estado:read",
+      "description": "M2 (spec 080): lectura del estado de cuenta de un cliente, para M5 y M9",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
+      "name": "basic",
+      "description": "M2 (spec 080): el sub de los usuarios; Keycloak no lo crea porque el realm declara sus propios scopes",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "clients": [
@@ -222,7 +289,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
@@ -282,7 +349,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
@@ -297,7 +364,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
@@ -373,7 +440,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
@@ -422,6 +489,58 @@
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
+  },
+  {
+    "clientId": "m2-desarrollo",
+    "name": "M2 (spec 080): tokens de persona con usuario y contraseña, solo para las pruebas",
+    "enabled": true,
+    "publicClient": true,
+    "standardFlowEnabled": false,
+    "implicitFlowEnabled": false,
+    "directAccessGrantsEnabled": true,
+    "serviceAccountsEnabled": false,
+    "protocol": "openid-connect",
+    "defaultClientScopes": [
+      "m2-token",
+      "basic"
+    ],
+    "optionalClientScopes": [
+      "clientes:read",
+      "clientes:write",
+      "clientes.estado:read"
+    ]
+  },
+  {
+    "clientId": "m2-front",
+    "name": "M2 (spec 080): frontend, solo código de autorización con PKCE S256",
+    "enabled": true,
+    "publicClient": true,
+    "standardFlowEnabled": true,
+    "implicitFlowEnabled": false,
+    "directAccessGrantsEnabled": false,
+    "serviceAccountsEnabled": false,
+    "protocol": "openid-connect",
+    "redirectUris": [
+      "http://localhost:8083/*",
+      "http://127.0.0.1:8083/*"
+    ],
+    "webOrigins": [
+      "http://localhost:8083",
+      "http://127.0.0.1:8083"
+    ],
+    "attributes": {
+      "pkce.code.challenge.method": "S256",
+      "post.logout.redirect.uris": "http://localhost:8083/*##http://127.0.0.1:8083/*"
+    },
+    "defaultClientScopes": [
+      "m2-token",
+      "basic"
+    ],
+    "optionalClientScopes": [
+      "clientes:read",
+      "clientes:write",
+      "clientes.estado:read"
+    ]
   },
   {
     "clientId": "m6-desarrollo",
@@ -480,7 +599,8 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-04",
       "realmRoles": [
-        "solicitud-be", "SERVICIO"
+        "solicitud-be",
+        "SERVICIO"
       ]
     },
     {
@@ -512,7 +632,8 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-08",
       "realmRoles": [
-        "reservas-be"
+        "reservas-be",
+        "SERVICIO"
       ]
     },
     {
@@ -520,7 +641,8 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-09",
       "realmRoles": [
-        "reservas-be"
+        "reservas-be",
+        "SERVICIO"
       ]
     },
     {
@@ -552,7 +674,8 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-13",
       "realmRoles": [
-        "solicitud-be", "SERVICIO"
+        "solicitud-be",
+        "SERVICIO"
       ]
     },
     {
@@ -609,10 +732,8 @@
     },
     {
       "id": "c1e00000-0000-4000-8000-000000000001",
-      "createdTimestamp": 1795637991708,
       "username": "cliente1",
       "enabled": true,
-      "totp": false,
       "emailVerified": true,
       "firstName": "Cliente",
       "lastName": "Uno",
@@ -620,53 +741,79 @@
       "credentials": [
         {
           "type": "password",
-          "userLabel": "Contrasena de desarrollo",
-          "createdDate": 1795637991717,
-          "secretData": "{\"value\":\"fFIeQIvBBcOmkcpxhYDJRuS8JK5BIoqeRaRiBO5Z93M=\",\"salt\":\"0yjQvSkRl0LDVKJi/3lzxA==\",\"additionalParameters\":{}}",
-          "credentialData": "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+          "value": "cliente1-contrasena-de-desarrollo",
+          "temporary": false
         }
       ],
-      "disableableCredentialTypes": [],
       "requiredActions": [],
       "realmRoles": [
         "CLIENTE"
-      ],
-      "notBefore": 0,
-      "groups": []
+      ]
     },
     {
-      "id": "c0d00000-0000-4000-8000-000000000001",
-      "createdTimestamp": 1795637991717,
-      "username": "conductor1",
+      "id": "c1e00000-0000-4000-8000-000000000002",
+      "username": "cliente2",
       "enabled": true,
-      "totp": false,
       "emailVerified": true,
-      "firstName": "Conductor",
-      "lastName": "Uno",
-      "email": "conductor1@ejemplo.test",
+      "firstName": "Cliente",
+      "lastName": "Dos",
+      "email": "cliente2@ejemplo.test",
       "credentials": [
         {
           "type": "password",
-          "userLabel": "Contrasena de desarrollo",
-          "createdDate": 1795637991725,
-          "secretData": "{\"value\":\"76zz29J+vTjNekFT039wMkToudwR0//UnaxfIao4JBw=\",\"salt\":\"c5MFCT+sD+f9Yolmn3swQg==\",\"additionalParameters\":{}}",
-          "credentialData": "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+          "value": "cliente2-contrasena-de-desarrollo",
+          "temporary": false
         }
       ],
-      "disableableCredentialTypes": [],
       "requiredActions": [],
       "realmRoles": [
-        "CONDUCTOR"
+        "CLIENTE"
+      ]
+    },
+    {
+      "id": "c1e00000-0000-4000-8000-000000000003",
+      "username": "cliente3",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Cliente",
+      "lastName": "Tres",
+      "email": "cliente3@ejemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "cliente3-contrasena-de-desarrollo",
+          "temporary": false
+        }
       ],
-      "notBefore": 0,
-      "groups": []
+      "requiredActions": [],
+      "realmRoles": [
+        "CLIENTE"
+      ]
+    },
+    {
+      "id": "c1e00000-0000-4000-8000-000000000004",
+      "username": "cliente4",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Cliente",
+      "lastName": "Cuatro",
+      "email": "cliente4@ejemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "cliente4-contrasena-de-desarrollo",
+          "temporary": false
+        }
+      ],
+      "requiredActions": [],
+      "realmRoles": [
+        "CLIENTE"
+      ]
     },
     {
       "id": "0be00000-0000-4000-8000-000000000001",
-      "createdTimestamp": 1795637991725,
       "username": "operador1",
       "enabled": true,
-      "totp": false,
       "emailVerified": true,
       "firstName": "Operador",
       "lastName": "Uno",
@@ -674,19 +821,55 @@
       "credentials": [
         {
           "type": "password",
-          "userLabel": "Contrasena de desarrollo",
-          "createdDate": 1795637991733,
-          "secretData": "{\"value\":\"3AnpxHPl+kChfRqi1myaYrZHTMHO3Hqt87PvAmLohxI=\",\"salt\":\"ni2E1IsTsQuy8xLA9UEpFA==\",\"additionalParameters\":{}}",
-          "credentialData": "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+          "value": "operador1-contrasena-de-desarrollo",
+          "temporary": false
         }
       ],
-      "disableableCredentialTypes": [],
       "requiredActions": [],
       "realmRoles": [
         "OPERADOR"
+      ]
+    },
+    {
+      "id": "c0d00000-0000-4000-8000-000000000001",
+      "username": "conductor1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Conductor",
+      "lastName": "Uno",
+      "email": "conductor1@ejemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "conductor1-contrasena-de-desarrollo",
+          "temporary": false
+        }
       ],
-      "notBefore": 0,
-      "groups": []
+      "requiredActions": [],
+      "realmRoles": [
+        "CONDUCTOR"
+      ]
+    },
+    {
+      "enabled": true,
+      "username": "cliente-operador1",
+      "id": "d0b00000-0000-4000-8000-000000000001",
+      "realmRoles": [
+        "CLIENTE",
+        "OPERADOR"
+      ],
+      "email": "cliente-operador1@ejemplo.test",
+      "lastName": "Operador",
+      "requiredActions": [],
+      "emailVerified": true,
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "cliente-operador1-contrasena-de-desarrollo"
+        }
+      ],
+      "firstName": "Cliente"
     }
   ]
 }
