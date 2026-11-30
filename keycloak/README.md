@@ -119,3 +119,40 @@ El realm ahora incluye todos estos client scopes:
 - `reservas:read` / `reservas:write`
 - `envios:read` / `envios:write`
 
+
+---
+
+## 📦 Imagen publicada en GitHub Packages
+
+Cada push a `main` que toque `keycloak/` publica una imagen con el realm ya cargado:
+
+```
+ghcr.io/lucasbarbagallo/2026-tpi-m1/keycloak:latest
+```
+
+Para usarla, sin Postgres ni archivos de configuración:
+
+```bash
+docker run --rm -p 8080:8080 \
+  -e KEYCLOAK_ADMIN=admin -e KEYCLOAK_ADMIN_PASSWORD=<clave> \
+  ghcr.io/lucasbarbagallo/2026-tpi-m1/keycloak:latest
+```
+
+### Qué hay que modificar para agregar un realm, usuario o rol
+
+Solo `keycloak/realm-config/ds-2026-realm.json`. La imagen no se toca: al mergear a `main`, la GitHub Action la vuelve a construir y publicar sola. Para probar un cambio antes de mergear:
+
+```bash
+docker build -t m1-keycloak keycloak
+docker run --rm -p 8080:8080 -e KEYCLOAK_ADMIN=admin -e KEYCLOAK_ADMIN_PASSWORD=<clave> m1-keycloak
+```
+
+### Para la integración entre módulos
+
+Una imagen levanta **una copia** de Keycloak. Cada copia genera sus propias claves de firma, así que los módulos tienen que validar contra **una única instancia compartida**, con la misma URL (`issuer`) y la misma URL de JWKS. Si la instancia no se usa desde `localhost`, definir `KC_HOSTNAME` con su dirección al correr la imagen.
+
+### Visibilidad del paquete
+
+La primera vez el paquete queda privado: en *Packages → keycloak → Package settings → Change visibility* hay que ponerlo público para que se descargue sin login.
+
+> El realm incluye secretos de clientes de prueba y el paquete es público: no usar esas credenciales en ningún otro lado.

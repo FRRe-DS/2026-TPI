@@ -1,0 +1,46 @@
+name: Publicar imagen de Keycloak
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'keycloak/**'
+      - '.github/workflows/keycloak-imagen.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Login en ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Etiquetas de la imagen
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/keycloak
+          tags: |
+            type=raw,value=latest
+            type=sha
+
+      - name: Construir y publicar
+        uses: docker/build-push-action@v6
+        with:
+          context: keycloak
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
