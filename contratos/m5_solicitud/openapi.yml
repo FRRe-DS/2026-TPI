@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DS 2026 API - M5 Solicitud y Despacho
-  version: 1.5.3
+  version: 1.5.4
   description: |
     Contratos del Grupo 4 para el módulo M5 (RF-5.1 a RF-5.9).
     Las rutas de esta API se sirven desde M5. Los intercambios entre módulos
@@ -75,7 +75,7 @@ info:
     - **M6** recibe `POST /api/v1/trips` después de la asignación, con los
       nombres y formatos de su OpenAPI. M5 usa `solicitud_id` como `requestId`
       estable (idempotencia en M6), adapta sus campos internos al JSON de M6 y
-      mapea `AUTO` y `MOTO` a `CAR` y `MOTORCYCLE`. En viajes de una reserva de
+      envía `AUTO` y `MOTO` sin convertir sus valores. En viajes de una reserva de
       M9 envía además `reservationId`. M6 responde 201 (creado), 200 (ya existía
       con los mismos datos) o 409 (mismo `requestId` con datos distintos). La
       solicitud queda `asignada` mientras M6 gestiona `PENDING_ARRIVAL`,
@@ -668,8 +668,8 @@ x-integraciones:
         reserva_id: reservationId
       mapeo_valores:
         tipo_vehiculo:
-          AUTO: CAR
-          MOTO: MOTORCYCLE
+          AUTO: AUTO
+          MOTO: MOTO
     evento_cancelacion:
       direccion: M6 a RabbitMQ a M5
       mecanismo: RabbitMQ (sin endpoint HTTP en M5)
@@ -679,8 +679,10 @@ x-integraciones:
         consume. Se alinea con RNF-10 (mensajería) y RNF-09 (idempotencia).
 
         Configuración confirmada por M6: exchange `m6.events` (tipo topic,
-        duradero), cola `m5.trips` duradera, binding a `trip.cancelled` y
-        mensajes persistentes. Se pueden agregar otros bindings según necesidad.
+        duradero), binding a `trip.cancelled` y mensajes persistentes. M5 declara
+        su propia cola duradera y su binding. El nombre de referencia es
+        `m5.trips`; G13 utiliza `m5.g13.trip.cancelled`. Si conviven
+        implementaciones, cada una usa una cola distinta.
         Para decidir el redespacho se consultan requiresRedispatch y cancelledBy.
 
         Comportamiento de M5:
@@ -700,6 +702,8 @@ x-integraciones:
       durable: true
       routing_key: trip.cancelled
       cola: m5.trips
+      cola_g13: m5.g13.trip.cancelled
+      cola_declarada_por: M5
       cola_durable: true
       mensajes_persistentes: true
       mensaje:
@@ -1579,8 +1583,8 @@ components:
             se verifica en las pruebas de integración.
     TipoVehiculoM6:
       type: string
-      enum: [CAR, MOTORCYCLE]
-      description: Codificación de M6. M5 convierte AUTO en CAR y MOTO en MOTORCYCLE.
+      enum: [AUTO, MOTO]
+      description: Codificación de M6. M5 envía AUTO y MOTO sin conversión.
     EstadoViajeM6:
       type: string
       enum: [PENDING_ARRIVAL, DRIVER_ARRIVED, IN_PROGRESS, COMPLETED, CANCELLED]
@@ -1638,7 +1642,7 @@ components:
         clientId: a3e4d8c2-75b1-4f92-8b12-456789abcdef
         driverId: b4f5e9d3-86c2-4a13-9c23-567890abcdef
         vehicleId: c5a6f0e4-97d3-4b24-8d34-678901abcdef
-        vehicleType: CAR
+        vehicleType: AUTO
         originLatitude: -27.4512
         originLongitude: -58.9866
         destinationLatitude: -27.4601
@@ -1663,7 +1667,7 @@ components:
           $ref: '#/components/schemas/EstadoViajeM6'
     TripCancelledPayload:
       type: object
-      required: [requestId, clientId, driverId, cancelledBy, reason, previousState, requiresRedispatch]
+      required: [requestId, clientId, driverId, cancelledBy, reason, previousState, requiresRedispatch, secondsSinceCreation]
       properties:
         requestId:
           allOf:
@@ -1675,8 +1679,8 @@ components:
           $ref: '#/components/schemas/Identificador'
         cancelledBy:
           type: string
-          enum: [CLIENT, DRIVER]
-          description: Quién canceló. Valores a cotejar con el OpenAPI de M6.
+          enum: [CLIENT, DRIVER, OPERATOR]
+          description: Quién canceló, según el OpenAPI de M6.
         reason:
           type: string
           description: |
@@ -1698,7 +1702,8 @@ components:
     TripCancelledEvent:
       description: |
         Evento publicado por M6 en el exchange m6.events con routing key
-        trip.cancelled y cola durable m5.trips. Estructura EventEnvelope + TripCancelledPayload del
+        trip.cancelled. M5 declara su cola duradera (m5.trips como nombre de
+        referencia; G13 utiliza m5.g13.trip.cancelled). Estructura EventEnvelope + TripCancelledPayload del
         OpenAPI de M6. M5 deduplica por eventId.
       type: object
       required: [eventId, eventType, eventVersion, occurredAt, tripId, payload]
