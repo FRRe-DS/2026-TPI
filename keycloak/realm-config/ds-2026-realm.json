@@ -207,6 +207,127 @@
       }
     },
     {
+      "name": "tarifas:read",
+      "description": "M7 (tarifas, pagos y liquidaciones): estimar tarifas y consultar tarifas y reglas; para M5, M6 y M9",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
+      "name": "tarifas:write",
+      "description": "M7: registrar la tarifa final de un viaje (M6) y administrar las reglas de tarifa",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
+      "name": "pagos:read",
+      "description": "M7: consultar pagos, cargos, movimientos y reembolsos",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
+      "name": "pagos:write",
+      "description": "M7: registrar pagos (M6) y cargos por cancelación (M6 y M9)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
+      "name": "liquidaciones:read",
+      "description": "M7: consultar liquidaciones y saldos de los conductores",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
+      "name": "liquidaciones:write",
+      "description": "M7: generar, transferir y anular liquidaciones (operadores)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
+      "name": "m7-token",
+      "description": "M7 (tarifas, pagos y liquidaciones): para las personas que entran a la pantalla de M7, copia sus roles de realm en el campo roles (M7 limita a un CLIENTE o un CONDUCTOR a lo suyo) y su usuario y nombre",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "roles de realm m7-token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "usuario m7-token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "nombre m7-token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "firstName",
+            "claim.name": "given_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "apellido m7-token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "lastName",
+            "claim.name": "family_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "name": "basic",
       "description": "M2 (spec 080): el sub de los usuarios; Keycloak no lo crea porque el realm declara sus propios scopes",
       "protocol": "openid-connect",
@@ -342,7 +463,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read", "tarifas:read"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
@@ -357,7 +478,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "tarifas:read", "tarifas:write", "pagos:read", "pagos:write"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
@@ -402,7 +523,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read", "tarifas:read", "pagos:read", "pagos:write"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
@@ -417,7 +538,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read", "tarifas:read", "pagos:read", "pagos:write"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
@@ -462,7 +583,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "tarifas:read", "tarifas:write", "pagos:read", "pagos:write"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     },
@@ -493,7 +614,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "m2-token", "clientes.estado:read", "tarifas:read"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
@@ -670,6 +791,68 @@
     "defaultClientScopes": [
       "m3-token",
       "basic"
+    ]
+  },
+  {
+    "clientId": "m7-pantalla",
+    "name": "M7: pantalla de M7 (RNF-15) para clientes, conductores y operadores, solo código de autorización con PKCE S256",
+    "enabled": true,
+    "publicClient": true,
+    "standardFlowEnabled": true,
+    "implicitFlowEnabled": false,
+    "directAccessGrantsEnabled": false,
+    "serviceAccountsEnabled": false,
+    "protocol": "openid-connect",
+    "redirectUris": [
+      "http://localhost:3000/*",
+      "http://127.0.0.1:3000/*",
+      "http://localhost:5173/*",
+      "http://127.0.0.1:5173/*"
+    ],
+    "webOrigins": [
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://localhost:5173",
+      "http://127.0.0.1:5173"
+    ],
+    "attributes": {
+      "pkce.code.challenge.method": "S256",
+      "post.logout.redirect.uris": "http://localhost:3000/*##http://127.0.0.1:3000/*##http://localhost:5173/*##http://127.0.0.1:5173/*"
+    },
+    "defaultClientScopes": [
+      "m7-token",
+      "basic",
+      "tarifas:read",
+      "pagos:read",
+      "pagos:write",
+      "liquidaciones:read"
+    ],
+    "optionalClientScopes": [
+      "tarifas:write",
+      "liquidaciones:write"
+    ]
+  },
+  {
+    "clientId": "m7-desarrollo",
+    "name": "M7: tokens de persona con usuario y contraseña, solo para las pruebas (E2E y k6)",
+    "enabled": true,
+    "publicClient": true,
+    "standardFlowEnabled": false,
+    "implicitFlowEnabled": false,
+    "directAccessGrantsEnabled": true,
+    "serviceAccountsEnabled": false,
+    "protocol": "openid-connect",
+    "defaultClientScopes": [
+      "m7-token",
+      "basic",
+      "tarifas:read",
+      "pagos:read",
+      "pagos:write",
+      "liquidaciones:read"
+    ],
+    "optionalClientScopes": [
+      "tarifas:write",
+      "liquidaciones:write"
     ]
   }
   ],
