@@ -854,6 +854,37 @@
       "tarifas:write",
       "liquidaciones:write"
     ]
+  },
+  {
+    "clientId": "m9-front",
+    "name": "M9 Frontend",
+    "enabled": true,
+    "protocol": "openid-connect",
+    "publicClient": true,
+    "standardFlowEnabled": true,
+    "directAccessGrantsEnabled": true,
+    "implicitFlowEnabled": false,
+    "serviceAccountsEnabled": false,
+    "redirectUris": [
+      "http://localhost:5173/*",
+      "http://127.0.0.1:5173/*"
+    ],
+    "webOrigins": [
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      "+"
+    ],
+    "defaultClientScopes": [
+      "basic",
+      "clientes:read",
+      "clientes:write",
+      "conductores:read",
+      "conductores:write"
+    ],
+    "attributes": {
+      "pkce.code.challenge.method": "S256",
+      "post.logout.redirect.uris": "http://localhost:5173/*"
+    }
   }
   ],
   "users": [
