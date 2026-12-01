@@ -1,19 +1,23 @@
 openapi: 3.0.3
 info:
-  title: API M3 - Conductores y Vehículos
-  version: 1.2.0
+  title: API M3 - Conductores y Veh├¡culos
+  version: 3.0.1
   description: |
-    Contrato del módulo M3 - Conductores y Vehículos.
+    Contrato del m├│dulo M3 - Conductores y Veh├¡culos.
 
-    Describe solo lo que M3 expone. Lo que M3 consume de otros módulos se define en los contratos de esos módulos y no figura aquí.
+    Describe solo lo que M3 expone.
 
-    | Módulo | Sentido | Operación |
+    | M├│dulo | Sentido | Operaci├│n |
     |---|---|---|
-    | M4 | M4 → M3 | `GET /conductores`, `GET /conductores/{id_conductor}`, `GET /conductores/{id_conductor}/estado` y `GET /conductores/{id_conductor}/ubicacion`: lectura de estado y ubicación |
+    | M4 | M4 ÔåÆ M3 | `GET /conductores`, `GET /conductores/{id_conductor}`, `GET /conductores/{id_conductor}/estado` y `GET /conductores/{id_conductor}/ubicacion`: lectura de estado y ubicaci├│n |
+    | M5 | M5 ÔåÆ M3 | `POST /solicitudes/ofertas/lotes`: M5 env├¡a un lote con las ofertas de una solicitud, una por conductor. M3 las guarda como `PENDIENTE` y las expone en `GET /conductores/{id_conductor}/solicitudes`. |
+    | M2 | M2 ÔåÆ M3 | `POST /conductores/{id_conductor}/calificaciones`: M2 registra la valoraci├│n que un cliente le da al conductor. |
 
-    M3 no expone operaciones de escritura para otros módulos: el estado y la ubicación del conductor los informa el propio conductor con `PATCH /conductores/{id_conductor}/estado`, y M3 marca `OCUPADO` al aceptar una solicitud.
+    El conductor acepta o rechaza una oferta en **M5**, con el endpoint de M5 `POST /ofertas/{oferta_id}/responder`; M3 no participa. Llegada al punto de retiro, finalizaci├│n y cancelaci├│n del viaje las hace la app del conductor directamente en **M6**. Despu├®s de cada una, la app informa el estado a M3 con `PATCH /conductores/{id_conductor}/estado`: `OCUPADO` al aceptar una oferta y `DISPONIBLE` al finalizar o cancelar el viaje. M3 no verifica con M5 ni con M6 que eso haya ocurrido.
 
-    Todas las fechas y horas están en UTC (ISO 8601 con `Z`).
+    La calificaci├│n que el conductor le da al cliente la guarda M3 con `POST /conductores/{id_conductor}/calificaciones-cliente`.
+
+    Todas las fechas y horas est├ín en UTC (ISO 8601 con `Z`).
 servers:
   - url: http://localhost:8080/api/v1
     description: Desarrollo local
@@ -21,18 +25,19 @@ security:
   - bearerAuth: []
 tags:
   - name: Conductores
-  - name: Vehículos
-  - name: Documentación
-  - name: Habilitación
+  - name: Veh├¡culos
+  - name: Documentaci├│n
+  - name: Habilitaci├│n
   - name: Disponibilidad
   - name: Solicitudes
+  - name: Calificaci├│n
 
 paths:
   /conductores:
     post:
       tags: [Conductores]
       summary: Crear conductor
-      description: Queda con habilitación PENDIENTE y en estado DESCONECTADO.
+      description: Queda con habilitaci├│n PENDIENTE y en estado DESCONECTADO.
       operationId: crearConductor
       requestBody:
         required: true
@@ -43,10 +48,14 @@ paths:
             example:
               dni: "30123456"
               nombre: Ana
-              apellido: Gómez
+              apellido: G├│mez
               telefono: "+5491176543210"
               email: ana.gomez@example.com
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '201':
           description: Conductor creado
           headers:
@@ -59,10 +68,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/Conductor'
               example:
-                id: 1
+                id: '98ced537-b1b8-567d-8bc9-25984e296b7b'
                 dni: "30123456"
                 nombre: Ana
-                apellido: Gómez
+                apellido: G├│mez
                 telefono: "+5491176543210"
                 email: ana.gomez@example.com
                 documentos: []
@@ -91,7 +100,7 @@ paths:
     get:
       tags: [Conductores]
       summary: Listar conductores
-      description: Filtros opcionales de estado, habilitación y tipo de vehículo. Devuelve la ubicación persistida y su fecha, o null si no existe. En esta iteración latitud, longitud y tipo_servicio se aceptan pero no filtran ni ordenan; no se aplica vencimiento de ubicación.
+      description: Solo para los roles operador y servicio. Filtros opcionales de estado, habilitaci├│n, tipo de veh├¡culo y tipo de servicio (al menos un veh├¡culo con ese tipo de servicio habilitado), combinados en conjunci├│n. Devuelve la ubicaci├│n persistida y su fecha, o null si no existe. latitud y longitud se aceptan (juntas y en rango) pero no filtran ni ordenan; no se aplica vencimiento de ubicaci├│n. El par├ímetro disponible de la versi├│n 1.0.0 ya no existe y responde 400.
       operationId: listarConductores
       parameters:
         - name: latitud
@@ -116,7 +125,7 @@ paths:
             $ref: '#/components/schemas/EstadoOperativo'
         - name: habilitado
           in: query
-          description: true solo con habilitación APROBADA
+          description: true solo con habilitaci├│n APROBADA
           schema:
             type: boolean
         - name: tipo_vehiculo
@@ -128,6 +137,10 @@ paths:
           schema:
             $ref: '#/components/schemas/TipoServicio'
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
           description: Lista de conductores
           content:
@@ -137,10 +150,10 @@ paths:
                 items:
                   $ref: '#/components/schemas/ConductorConUbicacion'
               example:
-                - id: 1
+                - id: '98ced537-b1b8-567d-8bc9-25984e296b7b'
                   dni: "30123456"
                   nombre: Ana
-                  apellido: Gómez
+                  apellido: G├│mez
                   telefono: "+5491176543210"
                   email: ana.gomez@example.com
                   documentos: []
@@ -167,6 +180,10 @@ paths:
       summary: Obtener conductor
       operationId: obtenerConductor
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
           description: Conductor encontrado
           content:
@@ -174,10 +191,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConductorConUbicacion'
               example:
-                id: 1
+                id: '98ced537-b1b8-567d-8bc9-25984e296b7b'
                 dni: "30123456"
                 nombre: Ana
-                apellido: Gómez
+                apellido: G├│mez
                 telefono: "+5491176543210"
                 email: ana.gomez@example.com
                 documentos: []
@@ -200,10 +217,14 @@ paths:
     parameters:
       - $ref: '#/components/parameters/IdConductor'
     get:
-      tags: [Habilitación]
-      summary: Consultar habilitación del conductor
+      tags: [Habilitaci├│n]
+      summary: Consultar habilitaci├│n del conductor
       operationId: obtenerHabilitacionConductor
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
           description: Estado e historial
           content:
@@ -211,7 +232,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HabilitacionResumen'
               example:
-                id_conductor: 1
+                id_conductor: 'caa3df2f-5a09-52ce-b724-3adee32a8614'
                 estado: APROBADA
                 historial:
                   - estado: PENDIENTE
@@ -219,8 +240,8 @@ paths:
                     id_operador: null
                     fecha: "2026-10-22T10:00:00Z"
                   - estado: APROBADA
-                    motivo: Licencia vigente y documentación completa
-                    id_operador: 7
+                    motivo: Licencia vigente y documentaci├│n completa
+                    id_operador: 'd5a0cae9-26da-5de5-940c-71e16bb97091'
                     fecha: "2026-10-22T12:30:00Z"
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -231,7 +252,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     post:
-      tags: [Habilitación]
+      tags: [Habilitaci├│n]
       summary: Aprobar, observar, suspender o rechazar conductor
       description: Solo operadores autorizados. Registra un evento con motivo, operador y fecha.
       operationId: accionHabilitacionConductor
@@ -243,31 +264,35 @@ paths:
               $ref: '#/components/schemas/HabilitacionAccionRequest'
             example:
               accion: APROBAR
-              motivo: Licencia vigente y documentación completa
+              motivo: Licencia vigente y documentaci├│n completa
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
-          description: Acción aplicada
+          description: Acci├│n aplicada
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HabilitacionEventos'
               example:
-                id_conductor: 1
+                id_conductor: 'caa3df2f-5a09-52ce-b724-3adee32a8614'
                 estado: APROBADA
                 eventos:
-                  - id: 1
+                  - id: '98ced537-b1b8-567d-8bc9-25984e296b7b'
                     accion: ALTA
                     estado_anterior: null
                     estado_nuevo: PENDIENTE
                     motivo: Alta del conductor
                     id_operador: null
                     fecha: "2026-10-22T10:00:00Z"
-                  - id: 2
+                  - id: 'b8ec14f1-50f3-5a40-b9c2-07ce5b8cde79'
                     accion: APROBAR
                     estado_anterior: PENDIENTE
                     estado_nuevo: APROBADA
-                    motivo: Licencia vigente y documentación completa
-                    id_operador: 7
+                    motivo: Licencia vigente y documentaci├│n completa
+                    id_operador: 'd5a0cae9-26da-5de5-940c-71e16bb97091'
                     fecha: "2026-10-22T12:30:00Z"
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -295,8 +320,8 @@ paths:
     parameters:
       - $ref: '#/components/parameters/IdConductor'
     post:
-      tags: [Documentación]
-      summary: Registrar documentación del conductor
+      tags: [Documentaci├│n]
+      summary: Registrar documentaci├│n del conductor
       operationId: crearDocumentacionConductor
       requestBody:
         required: true
@@ -312,6 +337,10 @@ paths:
               fecha_vencimiento: "2028-05-10"
               url_archivo: https://storage.example.com/licencias/1.pdf
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '201':
           description: Documento registrado
           content:
@@ -325,7 +354,7 @@ paths:
                 fecha_emision: "2024-05-10"
                 fecha_vencimiento: "2028-05-10"
                 url_archivo: https://storage.example.com/licencias/1.pdf
-                id_conductor: 1
+                id_conductor: 'caa3df2f-5a09-52ce-b724-3adee32a8614'
                 estado: VIGENTE
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -344,9 +373,9 @@ paths:
     parameters:
       - $ref: '#/components/parameters/IdConductor'
     post:
-      tags: [Vehículos]
-      summary: Registrar vehículo
-      description: Los tipos de servicio quedan sin habilitar hasta su aprobación.
+      tags: [Veh├¡culos]
+      summary: Registrar veh├¡culo
+      description: Los tipos de servicio quedan sin habilitar hasta su aprobaci├│n.
       operationId: crearVehiculo
       requestBody:
         required: true
@@ -362,11 +391,15 @@ paths:
               anio: 2022
               tipos_serv: [PASAJEROS]
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '201':
-          description: Vehículo registrado
+          description: Veh├¡culo registrado
           headers:
             Location:
-              description: URL del vehículo creado
+              description: URL del veh├¡culo creado
               schema:
                 type: string
           content:
@@ -374,8 +407,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Vehiculo'
               example:
-                id: 1
-                id_conductor: 1
+                id: '98ced537-b1b8-567d-8bc9-25984e296b7b'
+                id_conductor: 'caa3df2f-5a09-52ce-b724-3adee32a8614'
                 tipo: AUTO
                 patente: AB123CD
                 marca: Toyota
@@ -395,21 +428,21 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Ya existe un vehículo con esa patente
+          description: Ya existe un veh├¡culo con esa patente
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
                 codigo: PATENTE_DUPLICADA
-                mensaje: Ya existe un vehículo con esa patente.
+                mensaje: Ya existe un veh├¡culo con esa patente.
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
     get:
-      tags: [Vehículos]
-      summary: Listar vehículos del conductor
+      tags: [Veh├¡culos]
+      summary: Listar veh├¡culos del conductor
       operationId: listarVehiculos
       parameters:
         - name: tipo
@@ -421,8 +454,12 @@ paths:
           schema:
             $ref: '#/components/schemas/EstadoHabilitacion'
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
-          description: Lista de vehículos
+          description: Lista de veh├¡culos
           content:
             application/json:
               schema:
@@ -430,7 +467,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/VehiculoResumen'
               example:
-                - id: 1
+                - id: '98ced537-b1b8-567d-8bc9-25984e296b7b'
                   tipo: AUTO
                   patente: AB123CD
                   marca: Toyota
@@ -451,19 +488,23 @@ paths:
       - $ref: '#/components/parameters/IdConductor'
       - $ref: '#/components/parameters/IdVehiculo'
     get:
-      tags: [Vehículos]
-      summary: Obtener vehículo
+      tags: [Veh├¡culos]
+      summary: Obtener veh├¡culo
       operationId: obtenerVehiculo
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
-          description: Vehículo encontrado
+          description: Veh├¡culo encontrado
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Vehiculo'
               example:
-                id: 1
-                id_conductor: 1
+                id: '98ced537-b1b8-567d-8bc9-25984e296b7b'
+                id_conductor: 'caa3df2f-5a09-52ce-b724-3adee32a8614'
                 tipo: AUTO
                 patente: AB123CD
                 marca: Toyota
@@ -488,18 +529,27 @@ paths:
       - $ref: '#/components/parameters/IdConductor'
       - $ref: '#/components/parameters/IdVehiculo'
     get:
-      tags: [Vehículos]
-      summary: Tipos de servicio del vehículo
+      tags: [Veh├¡culos]
+      summary: Tipos de servicio del veh├¡culo
       operationId: listarTiposServicioVehiculo
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
-          description: Tipos de servicio y su habilitación
+          description: Tipos de servicio y su habilitaci├│n
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/TipoServicioHabilitado'
+              example:
+                - tipo: PASAJEROS
+                  habilitado: true
+                - tipo: ENVIOS
+                  habilitado: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -514,8 +564,8 @@ paths:
       - $ref: '#/components/parameters/IdConductor'
       - $ref: '#/components/parameters/IdVehiculo'
     post:
-      tags: [Documentación]
-      summary: Registrar documentación del vehículo
+      tags: [Documentaci├│n]
+      summary: Registrar documentaci├│n del veh├¡culo
       operationId: crearDocumentacionVehiculo
       requestBody:
         required: true
@@ -523,13 +573,33 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/DocumentoVehiculoCreate'
+            example:
+              tipo: SEGURO
+              numero: POL-123456
+              entidad_emisora: Aseguradora de prueba
+              fecha_emision: '2026-01-01'
+              fecha_vencimiento: '2027-01-01'
+              url_archivo: https://storage.example.com/seguro.pdf
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '201':
           description: Documento registrado
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/DocumentoVehiculo'
+              example:
+                id_vehiculo: '4697c312-9dc5-57e2-820f-ef7f84215e81'
+                tipo: SEGURO
+                numero: POL-123456
+                entidad_emisora: Aseguradora de prueba
+                fecha_emision: '2026-01-01'
+                fecha_vencimiento: '2027-01-01'
+                url_archivo: https://storage.example.com/seguro.pdf
+                estado: VIGENTE
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -550,8 +620,8 @@ paths:
       - $ref: '#/components/parameters/IdConductor'
       - $ref: '#/components/parameters/IdVehiculo'
     post:
-      tags: [Habilitación]
-      summary: Aprobar, observar, suspender o rechazar vehículo
+      tags: [Habilitaci├│n]
+      summary: Aprobar, observar, suspender o rechazar veh├¡culo
       description: Solo operadores autorizados.
       operationId: accionHabilitacionVehiculo
       requestBody:
@@ -562,31 +632,35 @@ paths:
               $ref: '#/components/schemas/HabilitacionAccionRequest'
             example:
               accion: APROBAR
-              motivo: Documentación del vehículo validada
+              motivo: Documentaci├│n del veh├¡culo validada
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
-          description: Acción aplicada
+          description: Acci├│n aplicada
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HabilitacionVehiculoEventos'
               example:
-                id_vehiculo: 1
+                id_vehiculo: '5a562551-1799-59df-aaea-f78ce401fbae'
                 estado: APROBADA
                 eventos:
-                  - id: 1
+                  - id: '98ced537-b1b8-567d-8bc9-25984e296b7b'
                     accion: ALTA
                     estado_anterior: null
                     estado_nuevo: PENDIENTE
-                    motivo: Alta del vehículo
+                    motivo: Alta del veh├¡culo
                     id_operador: null
                     fecha: "2026-10-22T10:05:00Z"
-                  - id: 2
+                  - id: 'b8ec14f1-50f3-5a40-b9c2-07ce5b8cde79'
                     accion: APROBAR
                     estado_anterior: PENDIENTE
                     estado_nuevo: APROBADA
-                    motivo: Documentación del vehículo validada
-                    id_operador: 7
+                    motivo: Documentaci├│n del veh├¡culo validada
+                    id_operador: 'd5a0cae9-26da-5de5-940c-71e16bb97091'
                     fecha: "2026-10-22T13:00:00Z"
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -609,9 +683,13 @@ paths:
     get:
       tags: [Disponibilidad]
       summary: Consultar el estado del conductor
-      description: Devuelve el estado del conductor (DESCONECTADO, CONECTADO, DISPONIBLE u OCUPADO) y el vehículo activo. La ubicación se consulta aparte en `GET /conductores/{id_conductor}/ubicacion`. Lo consulta M4. Roles `conductor`, `operador` y `servicio`.
+      description: Devuelve el estado del conductor (DESCONECTADO, CONECTADO, DISPONIBLE u OCUPADO) y el veh├¡culo activo. La ubicaci├│n se consulta aparte en `GET /conductores/{id_conductor}/ubicacion`. Lo consulta M4. Roles `conductor`, `operador` y `servicio`.
       operationId: obtenerEstadoConductor
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
           description: Estado vigente del conductor
           content:
@@ -619,9 +697,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/EstadoConductor'
               example:
-                id_conductor: 15
+                id_conductor: 'ab3ee30c-086d-5902-a647-ce922f90172e'
                 estado: DISPONIBLE
-                id_vehiculo_activo: 7
+                id_vehiculo_activo: '4697c312-9dc5-57e2-820f-ef7f84215e81'
                 actualizado: '2026-11-02T01:30:00Z'
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -635,14 +713,15 @@ paths:
       tags: [Disponibilidad]
       summary: Actualizar el estado del conductor
       description: |
-        Lo usa el conductor (o un operador) para informar su estado, el vehículo activo y la ubicación.
+        Lo usa el conductor (o un operador) para informar su estado, el veh├¡culo activo y la ubicaci├│n.
 
-        - `estado` puede pedirse como `DESCONECTADO`, `CONECTADO` o `DISPONIBLE`. `OCUPADO` no se puede pedir: lo asigna M3 (ver abajo).
-        - `DESCONECTADO` y `CONECTADO` se aceptan siempre, también desde `OCUPADO`.
-        - Para quedar `DISPONIBLE`, el conductor debe tener habilitación APROBADA y un vehículo activo también APROBADA. Si no, responde `422` con `CONDUCTOR_NO_HABILITADO` y no cambia nada. Pedir `DISPONIBLE` estando `DESCONECTADO` también lo conecta, y estando `OCUPADO` lo libera.
-        - Si se quita el vehículo activo, o se cambia a uno que no está APROBADA, un conductor `DISPONIBLE` pasa a `CONECTADO`.
-        - Si se informan `latitud` y `longitud` (siempre juntas), M3 las guarda y fija `fecha_act_ubic` con la hora del servidor. Si no se informan, M3 puede simular la ubicación porque el TPI no tiene una app móvil que reporte GPS.
-        - Al aceptar una solicitud con `POST /solicitudes/{id_solicitud}`, M3 pasa al conductor a `OCUPADO`. Vuelve a `DISPONIBLE` cuando el conductor lo pide con esta operación.
+        - `estado` puede pedirse como `DESCONECTADO`, `CONECTADO`, `DISPONIBLE` u `OCUPADO`.
+        - `OCUPADO` lo pide la app del conductor cuando M5 confirm├│ que acept├│ una oferta. Se acepta si el conductor est├í `DISPONIBLE`; si ya est├í `OCUPADO` responde `200` sin cambios (es idempotente, para poder reintentar); desde `DESCONECTADO` o `CONECTADO` responde `409` con `TRANSICION_INVALIDA` y no cambia nada. M3 no verifica con M5 que la aceptaci├│n haya ocurrido.
+        - `DESCONECTADO` y `CONECTADO` se aceptan siempre, tambi├®n desde `OCUPADO`.
+        - Para quedar `DISPONIBLE`, el conductor debe tener habilitaci├│n APROBADA y un veh├¡culo activo tambi├®n APROBADA. Si no, responde `422` con `CONDUCTOR_NO_HABILITADO` y no cambia nada. Pedir `DISPONIBLE` estando `DESCONECTADO` tambi├®n lo conecta, y estando `OCUPADO` lo libera.
+        - Si se quita el veh├¡culo activo, o se cambia a uno que no est├í APROBADA, un conductor `DISPONIBLE` pasa a `CONECTADO`.
+        - Si se informan `latitud` y `longitud` (siempre juntas), M3 las guarda y fija `fecha_act_ubic` con la hora del servidor. Si no se informan, M3 puede simular la ubicaci├│n porque el TPI no tiene una app m├│vil que reporte GPS.
+        - Vuelve a `DISPONIBLE` cuando el conductor lo pide con esta operaci├│n, por ejemplo despu├®s de finalizar o cancelar el viaje en M6.
       operationId: actualizarEstadoConductor
       requestBody:
         required: true
@@ -650,13 +729,31 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EstadoConductorRequest'
+            examples:
+              conectado:
+                summary: Conectar conductor
+                value:
+                  estado: CONECTADO
+              ocupado:
+                summary: Informar que el conductor acept├│ una oferta en M5
+                value:
+                  estado: OCUPADO
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
           description: Estado actualizado
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/EstadoConductor'
+              example:
+                id_conductor: 'ab3ee30c-086d-5902-a647-ce922f90172e'
+                estado: CONECTADO
+                id_vehiculo_activo: '4697c312-9dc5-57e2-820f-ef7f84215e81'
+                actualizado: '2026-11-02T01:30:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -675,7 +772,7 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 codigo: CONDUCTOR_NO_HABILITADO
-                mensaje: El conductor debe estar habilitado y tener un vehículo activo habilitado.
+                mensaje: El conductor debe estar habilitado y tener un veh├¡culo activo habilitado.
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -684,18 +781,22 @@ paths:
       - $ref: '#/components/parameters/IdConductor'
     get:
       tags: [Disponibilidad]
-      summary: Consultar la ubicación del conductor
-      description: Devuelve la última ubicación registrada y su fecha. Si todavía no hay ninguna, responde 200 con los tres campos en null, que debe tratarse como ubicación desconocida y nunca como (0, 0). No aplica vencimiento de ubicación. Lo consulta M4. Roles `conductor`, `operador` y `servicio`.
+      summary: Consultar la ubicaci├│n del conductor
+      description: Devuelve la ├║ltima ubicaci├│n registrada y su fecha. Si todav├¡a no hay ninguna, responde 200 con los tres campos en null, que debe tratarse como ubicaci├│n desconocida y nunca como (0, 0). No aplica vencimiento de ubicaci├│n. Lo consulta M4. Roles `conductor`, `operador` y `servicio`.
       operationId: obtenerUbicacionConductor
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
-          description: Última ubicación registrada
+          description: ├Ültima ubicaci├│n registrada
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/UbicacionConductor'
               example:
-                id_conductor: 15
+                id_conductor: 'ab3ee30c-086d-5902-a647-ce922f90172e'
                 latitud: -27.4511
                 longitud: -58.9867
                 fecha_act_ubic: '2026-11-02T01:30:00Z'
@@ -708,12 +809,141 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /conductores/{id_conductor}/calificaciones:
+    parameters:
+      - $ref: '#/components/parameters/IdConductor'
+    post:
+      tags: [Calificaci├│n]
+      summary: Registrar calificaci├│n hacia el conductor
+      description: |
+        Registra el puntaje que un cliente le da al conductor tras un viaje (RF-2.5).
+        La invoca **M2** con el rol `servicio`. M3 no consulta a M2 ni a M6, as├¡ que no puede verificar
+        que el viaje exista, que haya terminado ni que lo haya hecho este conductor.
+
+        M3 valida solo lo que tiene:
+        - El conductor debe existir; si no, devuelve `404 NO_ENCONTRADO`.
+        - El viaje no debe haber sido calificado antes; si ya lo fue con otro `puntaje`, devuelve `409 CALIFICACION_DUPLICADA`.
+        - `puntaje` debe estar entre 1 y 5; si no, devuelve `422 DATOS_INVALIDOS`.
+
+        Un reenv├¡o id├®ntico (mismo `id_viaje` y mismo `puntaje`) devuelve `201` con la calificaci├│n existente.
+        Roles permitidos: servicio (M2).
+      operationId: calificarConductor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalificacionConductorRequest'
+            example:
+              id_viaje: '7b0e3a8e-4f7c-4d1a-9a52-1f0c2f9d6b11'
+              puntaje: 5
+      responses:
+        '201':
+          description: Calificaci├│n registrada exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalificacionConductor'
+              example:
+                id: 'b7f91658-e680-5b4b-88bc-0218000f7a75'
+                id_viaje: '7b0e3a8e-4f7c-4d1a-9a52-1f0c2f9d6b11'
+                id_conductor: 'ab3ee30c-086d-5902-a647-ce922f90172e'
+                puntaje: 5
+                fecha: '2026-11-20T22:10:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/CalificacionDuplicada'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /conductores/{id_conductor}/calificaciones-cliente:
+    parameters:
+      - $ref: '#/components/parameters/IdConductor'
+    post:
+      tags: [Calificaci├│n]
+      summary: Registrar la calificaci├│n del conductor hacia el cliente
+      description: |
+        Guarda el puntaje y el comentario que el conductor le da al cliente al terminar un viaje.
+        Lo invoca la app del conductor. M3 solo la guarda: no la reenv├¡a a otro m├│dulo.
+
+        M3 valida solo lo que tiene:
+        - El conductor debe existir; si no, devuelve `404 NO_ENCONTRADO`.
+        - `puntaje_cli` debe estar entre 1 y 5; si no, devuelve `422 DATOS_INVALIDOS`.
+        - `comentario_cli` es opcional y de hasta 500 caracteres.
+        - Un viaje se califica una sola vez por conductor: un reenv├¡o id├®ntico devuelve `201` con la calificaci├│n
+          existente; con otro puntaje o comentario, `409 CALIFICACION_DUPLICADA`.
+
+        Roles permitidos: el propio conductor y el operador. M3 no verifica que el viaje exista ni que el cliente haya participado.
+      operationId: calificarCliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalificacionClienteRequest'
+            example:
+              id_viaje: '7b0e3a8e-4f7c-4d1a-9a52-1f0c2f9d6b11'
+              id_cliente: '3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+              puntaje_cli: 4
+              comentario_cli: 'Puntual y amable.'
+      responses:
+        '201':
+          description: Calificaci├│n registrada exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalificacionCliente'
+              example:
+                id: '0b6c1a52-7d0e-4f0a-9d63-5a1e2f3c4b70'
+                id_viaje: '7b0e3a8e-4f7c-4d1a-9a52-1f0c2f9d6b11'
+                id_conductor: 'ab3ee30c-086d-5902-a647-ce922f90172e'
+                id_cliente: '3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+                puntaje_cli: 4
+                comentario_cli: 'Puntual y amable.'
+                fecha: '2026-11-20T22:12:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/CalificacionDuplicada'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
   /conductores/{id_conductor}/solicitudes:
     parameters:
       - $ref: '#/components/parameters/IdConductor'
     get:
       tags: [Solicitudes]
       summary: Listar solicitudes del conductor
+      description: |
+        Devuelve las ofertas que M5 envi├│ y M3 guard├│ para el conductor. Permite filtrar
+        por `estado` para quedarse con las `PENDIENTE`. Para aceptar o rechazar una oferta la app usa el
+        endpoint de M5 `POST /ofertas/{oferta_id}/responder`, con el `solicitud_id`, el `oferta_id` y el
+        `id_conductor` que devuelve esta operaci├│n; M3 no registra la respuesta.
       operationId: listarSolicitudesConductor
       parameters:
         - name: estado
@@ -721,6 +951,10 @@ paths:
           schema:
             $ref: '#/components/schemas/EstadoSolicitud'
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
           description: Lista de solicitudes
           content:
@@ -729,6 +963,17 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Solicitud'
+              example:
+                - oferta_id: '3a994ed3-1cd9-4095-9c29-f846a72fb303'
+                  solicitud_id: '1d4ed086-70cd-4ef8-a970-20270d7eab8a'
+                  id_conductor: 'ab3ee30c-086d-5902-a647-ce922f90172e'
+                  tipo_vehiculo: AUTO
+                  origen_latitud: -27.451
+                  origen_longitud: -58.986
+                  destino_latitud: -27.465
+                  destino_longitud: -58.975
+                  estado: PENDIENTE
+                  vence_en: '2026-11-21T23:59:30Z'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -740,32 +985,55 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /solicitudes/{id_solicitud}:
-    parameters:
-      - name: id_solicitud
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
+  /solicitudes/ofertas/lotes:
     post:
       tags: [Solicitudes]
-      summary: Aceptar o rechazar una solicitud
-      description: Solo mientras la oferta esté vigente; vencida devuelve 410. Al aceptar, el conductor pasa a estado OCUPADO.
-      operationId: responderSolicitud
+      summary: Recibir las ofertas de una solicitud desde M5
+      description: |
+        Lo invoca **M5** (rol `servicio`) una vez por solicitud, con todas las ofertas del lote: una por
+        conductor, cada una con su `oferta_id`. M3 guarda cada oferta como `PENDIENTE`, con el mismo
+        `vence_en` (30 segundos) para todas, y las expone en `GET /conductores/{id_conductor}/solicitudes`.
+
+        - Todos los conductores deben existir; si alguno no existe, responde `404 NO_ENCONTRADO` y no guarda ninguna oferta.
+        - M3 no exige que el conductor est├® `DISPONIBLE` ni habilitado: M5 ya lo reserv├│ con M4 antes de ofertar.
+        - Las ofertas se identifican por `oferta_id`. La idempotencia se eval├║a antes que el vencimiento: un reenv├¡o
+          id├®ntico del lote (mismos `oferta_id` y mismos datos) devuelve `200` sin crear otras, aunque `vence_en` ya haya pasado.
+        - Si un `oferta_id` ya existe con otros datos, devuelve `409 SOLICITUD_DUPLICADA` y no guarda nada.
+        - Un lote que mezcla ofertas ya existentes id├®nticas con ofertas nuevas guarda las nuevas y devuelve `200`.
+        - Si no es un reenv├¡o, `vence_en` debe ser posterior a la hora del servidor; si no, `422 DATOS_INVALIDOS`.
+        - Un `oferta_id` o un `conductor_id` repetido dentro del lote, o m├ís de 50 ofertas, devuelve `422 DATOS_INVALIDOS`.
+
+        El lote se guarda completo o no se guarda. `ofertas_recibidas` es la cantidad de ofertas del lote, ya sean nuevas o existentes.
+      operationId: recibirOfertas
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RespuestaSolicitudRequest'
+              $ref: '#/components/schemas/LoteOfertas'
+            example:
+              solicitud_id: '1d4ed086-70cd-4ef8-a970-20270d7eab8a'
+              origen_latitud: -27.451
+              origen_longitud: -58.986
+              destino_latitud: -27.465
+              destino_longitud: -58.975
+              tipo_vehiculo: AUTO
+              ofertas:
+                - oferta_id: '3a994ed3-1cd9-4095-9c29-f846a72fb303'
+                  conductor_id: 'ab3ee30c-086d-5902-a647-ce922f90172e'
+                - oferta_id: '5b0c2f1e-9a3d-4e6b-8f47-6d2a1c9e8b30'
+                  conductor_id: '64e57cf1-ce28-55c4-954f-11a23eddeafd'
+              vence_en: '2026-11-21T23:59:30Z'
       responses:
         '200':
-          description: Respuesta registrada
+          description: Ofertas recibidas
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Solicitud'
+                $ref: '#/components/schemas/ResultadoLoteOfertas'
+              example:
+                solicitud_id: '1d4ed086-70cd-4ef8-a970-20270d7eab8a'
+                ofertas_recibidas: 2
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -775,13 +1043,15 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
+          $ref: '#/components/responses/SolicitudDuplicada'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
 components:
   securitySchemes:
@@ -792,9 +1062,9 @@ components:
       description: |
         JWT emitido por Keycloak (realm `m3`). Roles:
 
-        - `operador`: acciones de habilitación. El token trae el claim entero `id_operador`.
-        - `conductor`: consulta de conductores y vehículos.
-        - `servicio`: cuenta técnica de otros módulos (M4). Solo puede leer conductores, vehículos, estado y ubicación.
+        - `operador`: acciones de habilitaci├│n. El token trae el claim `id_operador` (UUID).
+        - `conductor`: opera sobre sus propios datos. El token trae el claim `id_conductor` (UUID); si pide datos de otro conductor recibe `403 ACCESO_PROHIBIDO`. No puede listar conductores (`GET /conductores`).
+        - `servicio`: cuenta t├®cnica compartida por los otros m├│dulos (M4, M5 y M2). Puede leer conductores, veh├¡culos, estado y ubicaci├│n; M5 env├¡a ofertas de viaje y M2 registra calificaciones.
 
   parameters:
     IdConductor:
@@ -802,15 +1072,15 @@ components:
       in: path
       required: true
       schema:
-        type: integer
-        format: int64
+        type: string
+        format: uuid
     IdVehiculo:
       name: id_vehiculo
       in: path
       required: true
       schema:
-        type: integer
-        format: int64
+        type: string
+        format: uuid
 
   responses:
     BadRequest:
@@ -821,25 +1091,33 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             codigo: SOLICITUD_INVALIDA
-            mensaje: El cuerpo de la solicitud no es válido.
+            mensaje: El cuerpo de la solicitud no es v├ílido.
     Unauthorized:
-      description: Token ausente o inválido
+      description: Token ausente o inv├ílido
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
           example:
             codigo: NO_AUTENTICADO
-            mensaje: Token ausente o inválido.
+            mensaje: Token ausente o inv├ílido.
     Forbidden:
-      description: Sin permisos
+      description: Sin permisos para el rol autenticado o acceso a un recurso ajeno
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-          example:
-            codigo: SIN_PERMISOS
-            mensaje: Se requiere el rol operador.
+          examples:
+            sinPermisos:
+              summary: El rol no puede realizar la operaci├│n
+              value:
+                codigo: SIN_PERMISOS
+                mensaje: Se requiere el rol operador.
+            accesoProhibido:
+              summary: El conductor intenta acceder a un recurso ajeno
+              value:
+                codigo: ACCESO_PROHIBIDO
+                mensaje: El conductor solo puede operar sobre sus propios recursos.
     NotFound:
       description: Recurso inexistente
       content:
@@ -850,20 +1128,14 @@ components:
             codigo: NO_ENCONTRADO
             mensaje: El recurso indicado no existe.
     Conflict:
-      description: Duplicado o transición inválida
+      description: Duplicado o transici├│n inv├ílida
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
           example:
             codigo: TRANSICION_INVALIDA
-            mensaje: La transición solicitada no está permitida.
-    Gone:
-      description: Oferta vencida
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
+            mensaje: La transici├│n solicitada no est├í permitida.
     UnprocessableEntity:
       description: Incumple una regla de negocio
       content:
@@ -872,7 +1144,54 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             codigo: DATOS_INVALIDOS
-            mensaje: Los datos enviados no son válidos.
+            mensaje: Los datos enviados no son v├ílidos.
+    TooManyRequests:
+      description: Se alcanz├│ el l├¡mite de solicitudes; reintente m├ís tarde.
+      headers:
+        Retry-After:
+          description: Segundos enteros hasta la pr├│xima solicitud permitida.
+          schema:
+            type: string
+            pattern: '^[0-9]+$'
+        Cache-Control:
+          description: Evita almacenar en cach├® la respuesta de limitaci├│n.
+          schema:
+            type: string
+            enum: [no-store]
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            codigo: LIMITE_DE_SOLICITUDES
+            mensaje: Se alcanz├│ el l├¡mite de solicitudes; reintente m├ís tarde.
+    ServiceUnavailable:
+      description: El servicio no est├í disponible temporalmente.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            codigo: SERVICIO_TEMPORALMENTE_NO_DISPONIBLE
+            mensaje: El servicio no est├í disponible temporalmente.
+    SolicitudDuplicada:
+      description: Ya existe una oferta con el mismo `oferta_id` y datos distintos.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            codigo: SOLICITUD_DUPLICADA
+            mensaje: La oferta ya existe con otros datos.
+    CalificacionDuplicada:
+      description: El viaje ya fue calificado con datos distintos (otro puntaje o comentario).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            codigo: CALIFICACION_DUPLICADA
+            mensaje: El viaje ya fue calificado con otros datos.
     InternalError:
       description: Error interno
       content:
@@ -881,7 +1200,7 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             codigo: ERROR_INTERNO
-            mensaje: Ocurrió un error interno.
+            mensaje: Ocurri├│ un error interno.
 
   schemas:
     Error:
@@ -908,25 +1227,26 @@ components:
       enum: [PASAJEROS, ENVIOS]
     EstadoDocumento:
       type: string
-      description: Según fecha_vencimiento.
+      description: Seg├║n fecha_vencimiento.
       enum: [VIGENTE, VENCIDO]
-    # Pendiente de acordar con M4 y M6: M3 pasa al conductor a OCUPADO al aceptar una solicitud y
-    # vuelve a DISPONIBLE cuando el conductor lo pide. Ningún otro módulo escribe este estado. Si M4 o M6
-    # necesitan marcarlo (por ejemplo al terminar un viaje), habría que sumar una operación de escritura.
+
     EstadoOperativo:
       type: string
       description: |
-        Qué está haciendo el conductor ahora.
+        Qu├® est├í haciendo el conductor ahora.
 
         - `DESCONECTADO`: no tiene la app activa.
-        - `CONECTADO`: está activo pero no recibe viajes (en pausa).
-        - `DISPONIBLE`: puede recibir viajes. Exige habilitación APROBADA y un vehículo activo APROBADA.
-        - `OCUPADO`: está en un viaje. Lo asigna M3 al aceptar una solicitud; no se puede pedir en `PATCH /conductores/{id_conductor}/estado`.
+        - `CONECTADO`: est├í activo pero no recibe viajes (en pausa).
+        - `DISPONIBLE`: puede recibir viajes. Exige habilitaci├│n APROBADA y un veh├¡culo activo APROBADA.
+        - `OCUPADO`: est├í en un viaje. Lo pide la app del conductor con `PATCH /conductores/{id_conductor}/estado` despu├®s de aceptar una oferta en M5, desde `DISPONIBLE`.
       enum: [DESCONECTADO, CONECTADO, DISPONIBLE, OCUPADO]
-    # TODO confirmar estados con M5
+
     EstadoSolicitud:
       type: string
-      enum: [PENDIENTE, ACEPTADO, RECHAZADO, VENCIDA]
+      description: |
+        `PENDIENTE` significa que la oferta no venci├│: M3 no registra si el conductor la acept├│ o la rechaz├│ en M5.
+        `VENCIDA` se calcula cuando pas├│ `vence_en`.
+      enum: [PENDIENTE, VENCIDA]
     ConductorCreate:
       type: object
       required: [dni, nombre, apellido, telefono, email]
@@ -956,8 +1276,8 @@ components:
           required: [id, documentos, vehiculos, habilitacion, estado]
           properties:
             id:
-              type: integer
-              format: int64
+              type: string
+              format: uuid
             documentos:
               type: array
               items:
@@ -976,7 +1296,7 @@ components:
               minimum: 1
               maximum: 5
               nullable: true
-              description: Promedio de los puntajes recibidos. null si todavía no tiene.
+              description: Promedio de los puntajes recibidos. null si todav├¡a no tiene.
             cantidad_calificaciones:
               type: integer
               minimum: 0
@@ -988,10 +1308,10 @@ components:
         - type: object
           properties:
             id_vehiculo_activo:
-              type: integer
-              format: int64
+              type: string
+              format: uuid
               nullable: true
-              description: Vehículo con el que trabaja el conductor. null si no tiene uno activo.
+              description: Veh├¡culo con el que trabaja el conductor. null si no tiene uno activo.
             latitud:
               type: number
               format: double
@@ -1007,16 +1327,16 @@ components:
 
     EstadoConductorRequest:
       type: object
-      description: Al menos un campo. La ubicación es opcional; si no se informa, M3 puede simularla.
+      description: Al menos un campo. La ubicaci├│n es opcional; si no se informa, M3 puede simularla.
       minProperties: 1
       properties:
         estado:
           type: string
-          description: No admite OCUPADO, que lo asigna M3 al aceptar una solicitud.
-          enum: [DESCONECTADO, CONECTADO, DISPONIBLE]
+          description: OCUPADO se acepta si el conductor est├í DISPONIBLE (lo pide la app despu├®s de aceptar una oferta en M5); estando OCUPADO responde 200 sin cambios.
+          enum: [DESCONECTADO, CONECTADO, DISPONIBLE, OCUPADO]
         id_vehiculo_activo:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
           nullable: true
         latitud:
           type: number
@@ -1032,26 +1352,26 @@ components:
       required: [id_conductor, estado, actualizado]
       properties:
         id_conductor:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         estado:
           $ref: '#/components/schemas/EstadoOperativo'
         id_vehiculo_activo:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
           nullable: true
         actualizado:
           type: string
           format: date-time
-          description: Cuándo cambió por última vez el estado o el vehículo activo. No incluye la ubicación, que tiene su propia fecha en `GET /conductores/{id_conductor}/ubicacion`.
+          description: Cu├índo cambi├│ por ├║ltima vez el estado o el veh├¡culo activo. No incluye la ubicaci├│n, que tiene su propia fecha en `GET /conductores/{id_conductor}/ubicacion`.
 
     UbicacionConductor:
       type: object
       required: [id_conductor, latitud, longitud, fecha_act_ubic]
       properties:
         id_conductor:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         latitud:
           type: number
           format: double
@@ -1064,7 +1384,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: Cuándo se registró la ubicación, no cuándo se hizo la consulta.
+          description: Cu├índo se registr├│ la ubicaci├│n, no cu├índo se hizo la consulta.
 
     VehiculoCreate:
       type: object
@@ -1106,11 +1426,11 @@ components:
       required: [id, id_conductor, tipo, patente, marca, modelo, anio, tipos_serv, documentos, habilitacion]
       properties:
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         id_conductor:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         tipo:
           $ref: '#/components/schemas/TipoVehiculo'
         patente:
@@ -1139,8 +1459,8 @@ components:
       required: [id, tipo, patente, marca, modelo, anio, habilitacion]
       properties:
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         tipo:
           $ref: '#/components/schemas/TipoVehiculo'
         patente:
@@ -1179,6 +1499,8 @@ components:
           type: string
           maxLength: 500
           format: uri
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]?://'
+          description: URL `http` o `https`. Se guarda y se devuelve normalizada (`https://host` pasa a `https://host/`).
 
     DocumentoConductor:
       allOf:
@@ -1187,8 +1509,8 @@ components:
           required: [id_conductor, estado]
           properties:
             id_conductor:
-              type: integer
-              format: int64
+              type: string
+              format: uuid
             estado:
               $ref: '#/components/schemas/EstadoDocumento'
 
@@ -1201,8 +1523,11 @@ components:
           enum: [SEGURO, CEDULA_VERDE, VTV]
         numero:
           type: string
+          minLength: 1
+          maxLength: 50
         entidad_emisora:
           type: string
+          maxLength: 255
         fecha_emision:
           type: string
           format: date
@@ -1211,7 +1536,10 @@ components:
           format: date
         url_archivo:
           type: string
+          maxLength: 500
           format: uri
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]?://'
+          description: URL `http` o `https`. Se guarda y se devuelve normalizada (`https://host` pasa a `https://host/`).
 
     DocumentoVehiculo:
       allOf:
@@ -1220,8 +1548,8 @@ components:
           required: [id_vehiculo, estado]
           properties:
             id_vehiculo:
-              type: integer
-              format: int64
+              type: string
+              format: uuid
             estado:
               $ref: '#/components/schemas/EstadoDocumento'
 
@@ -1247,8 +1575,8 @@ components:
           type: string
           maxLength: 500
         id_operador:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
           nullable: true
         fecha:
           type: string
@@ -1259,8 +1587,8 @@ components:
       required: [id_conductor, estado, historial]
       properties:
         id_conductor:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         estado:
           $ref: '#/components/schemas/EstadoHabilitacion'
         historial:
@@ -1273,8 +1601,8 @@ components:
       required: [id, accion, estado_nuevo, motivo, fecha]
       properties:
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         accion:
           $ref: '#/components/schemas/AccionHabilitacion'
         estado_anterior:
@@ -1288,8 +1616,8 @@ components:
           type: string
           maxLength: 500
         id_operador:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
           nullable: true
           description: null si lo genera el sistema
         fecha:
@@ -1301,8 +1629,8 @@ components:
       required: [id_conductor, estado, eventos]
       properties:
         id_conductor:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         estado:
           $ref: '#/components/schemas/EstadoHabilitacion'
         eventos:
@@ -1315,8 +1643,8 @@ components:
       required: [id_vehiculo, estado, eventos]
       properties:
         id_vehiculo:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         estado:
           $ref: '#/components/schemas/EstadoHabilitacion'
         eventos:
@@ -1324,51 +1652,205 @@ components:
           items:
             $ref: '#/components/schemas/HabilitacionEvento'
 
-    # TODO confirmar campos con M5
+    # Integraci├│n con M5
+    LoteOfertas:
+      type: object
+      description: Lote de ofertas de una solicitud, con el formato que define M5. Cada conductor figura una vez.
+      required: [solicitud_id, origen_latitud, origen_longitud, destino_latitud, destino_longitud, tipo_vehiculo, ofertas, vence_en]
+      properties:
+        solicitud_id:
+          type: string
+          format: uuid
+          description: Identificador de la solicitud en M5.
+        origen_latitud:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        origen_longitud:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        destino_latitud:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        destino_longitud:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        tipo_vehiculo:
+          $ref: '#/components/schemas/TipoVehiculo'
+        ofertas:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/OfertaDelLote'
+        vence_en:
+          type: string
+          format: date-time
+          description: Fecha y hora l├¡mite en UTC (30 segundos desde la emisi├│n), compartida por todas las ofertas del lote.
+
+    OfertaDelLote:
+      type: object
+      required: [oferta_id, conductor_id]
+      properties:
+        oferta_id:
+          type: string
+          format: uuid
+          description: Identificador de la oferta en M5. Es la clave de idempotencia.
+        conductor_id:
+          type: string
+          format: uuid
+
+    ResultadoLoteOfertas:
+      type: object
+      required: [solicitud_id, ofertas_recibidas]
+      properties:
+        solicitud_id:
+          type: string
+          format: uuid
+        ofertas_recibidas:
+          type: integer
+          minimum: 1
+
     Solicitud:
       type: object
-      required: [id, id_conductor, estado, vence_en]
-      example:
-        id: 340
-        id_conductor: 15
-        id_viaje: 5521
-        estado: ACEPTADO
-        vence_en: '2026-10-03T18:45:30Z'
-        respuesta: ACEPTADO
-        hora_rta: '2026-10-03T18:44:10Z'
+      description: Oferta de viaje que M5 envi├│ al conductor.
+      required: [oferta_id, solicitud_id, id_conductor, tipo_vehiculo, origen_latitud, origen_longitud, destino_latitud, destino_longitud, estado, vence_en]
       properties:
-        id:
-          type: integer
-          format: int64
+        oferta_id:
+          type: string
+          format: uuid
+          description: Identificador de la oferta en M5. Es el que va en `POST /ofertas/{oferta_id}/responder` de M5.
+        solicitud_id:
+          type: string
+          format: uuid
+          description: Identificador de la solicitud en M5.
         id_conductor:
-          type: integer
-          format: int64
-        id_viaje:
-          type: integer
-          format: int64
-          nullable: true
+          type: string
+          format: uuid
+        tipo_vehiculo:
+          $ref: '#/components/schemas/TipoVehiculo'
+        origen_latitud:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        origen_longitud:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        destino_latitud:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        destino_longitud:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
         estado:
           $ref: '#/components/schemas/EstadoSolicitud'
         vence_en:
           type: string
           format: date-time
-          description: Límite para responder
-        respuesta:
+
+    # Calificaciones
+    CalificacionConductorRequest:
+      type: object
+      required: [id_viaje, puntaje]
+      properties:
+        id_viaje:
           type: string
-          enum: [ACEPTADO, RECHAZADO]
-          nullable: true
-        hora_rta:
+          format: uuid
+          description: "UUID del viaje en M6. M3 no lo verifica; solo evita calificar dos veces el mismo viaje."
+          example: "7b0e3a8e-4f7c-4d1a-9a52-1f0c2f9d6b11"
+        puntaje:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Puntuaci├│n otorgada al conductor (1 a 5)
+          example: 5
+
+    CalificacionConductor:
+      type: object
+      required: [id, id_viaje, id_conductor, puntaje, fecha]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 'b7f91658-e680-5b4b-88bc-0218000f7a75'
+        id_viaje:
+          type: string
+          format: uuid
+          example: "7b0e3a8e-4f7c-4d1a-9a52-1f0c2f9d6b11"
+        id_conductor:
+          type: string
+          format: uuid
+          example: '64e57cf1-ce28-55c4-954f-11a23eddeafd'
+        puntaje:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+        fecha:
           type: string
           format: date-time
-          nullable: true
+          example: "2026-11-20T22:10:00Z"
 
-    RespuestaSolicitudRequest:
+    CalificacionClienteRequest:
       type: object
-      required: [respuesta, hora_rta]
+      required: [id_viaje, id_cliente, puntaje_cli]
       properties:
-        respuesta:
+        id_viaje:
           type: string
-          enum: [ACEPTADO, RECHAZADO]
-        hora_rta:
+          format: uuid
+          description: UUID del viaje en M6.
+        id_cliente:
+          type: string
+          format: uuid
+          description: UUID del cliente calificado (el `clientId` del viaje en M6, que es el mismo de M2).
+        puntaje_cli:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Puntuaci├│n que el conductor le da al cliente (1 a 5)
+        comentario_cli:
+          type: string
+          maxLength: 500
+          description: Comentario opcional del conductor sobre el cliente.
+
+    CalificacionCliente:
+      type: object
+      required: [id, id_viaje, id_conductor, id_cliente, puntaje_cli, fecha]
+      properties:
+        id:
+          type: string
+          format: uuid
+        id_viaje:
+          type: string
+          format: uuid
+        id_conductor:
+          type: string
+          format: uuid
+        id_cliente:
+          type: string
+          format: uuid
+        puntaje_cli:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comentario_cli:
+          type: string
+          maxLength: 500
+          nullable: true
+        fecha:
           type: string
           format: date-time
