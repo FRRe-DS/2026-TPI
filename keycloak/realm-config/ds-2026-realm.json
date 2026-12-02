@@ -400,6 +400,43 @@
           }
         }
       ]
+    },
+    {
+      "name": "m5-token",
+      "description": "M5: audiencia grupo-13 y roles de realm para cuentas de servicio autorizadas",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audiencia grupo-13",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "grupo-13",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "roles de realm m5-token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "userinfo.token.claim": "false",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "clients": [
@@ -433,7 +470,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "m5-token", "basic"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
@@ -644,7 +681,7 @@
     "directAccessGrantsEnabled": true,
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
-    "defaultClientScopes": ["conductores:read", "conductores:write"],
+    "defaultClientScopes": ["conductores:read", "conductores:write", "m5-token", "basic"],
     "attributes": {
       "post.logout.redirect.uris": "*"
     }
@@ -901,7 +938,8 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-02",
       "realmRoles": [
-        "conductores-be"
+        "conductores-be",
+        "SERVICIO"
       ]
     },
     {
@@ -1009,7 +1047,8 @@
       "enabled": true,
       "serviceAccountClientId": "grupo-15",
       "realmRoles": [
-        "conductores-be"
+        "conductores-be",
+        "SERVICIO"
       ]
     },
     {
